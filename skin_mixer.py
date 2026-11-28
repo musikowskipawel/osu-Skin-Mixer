@@ -450,13 +450,17 @@ def apply_colour_overrides(ini_path: Path, colours: dict) -> None:
 
 
 def shift_hue_image(image: Image.Image, degrees: int) -> Image.Image:
-    """Rotate the hue of an RGBA image by `degrees`, keeping alpha."""
-    shift = round((degrees % 360) / 360 * 256) % 256
-    if shift == 0:
+    """Recolour an RGBA image to the target hue, keeping alpha and brightness.
+
+    A saturation floor makes white/grey cursors pick up the chosen hue too.
+    """
+    if degrees % 360 == 0:
         return image
+    hue_value = round((degrees % 360) / 360 * 256) % 256
     alpha = image.getchannel("A")
-    hue, saturation, value = image.convert("HSV").split()
-    hue = hue.point(lambda pixel: (pixel + shift) % 256)
+    _, saturation, value = image.convert("HSV").split()
+    saturation = saturation.point(lambda pixel: max(pixel, 150))
+    hue = Image.new("L", image.size, hue_value)
     rgb = Image.merge("HSV", (hue, saturation, value)).convert("RGB")
     return Image.merge("RGBA", (*rgb.split(), alpha))
 

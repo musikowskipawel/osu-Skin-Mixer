@@ -79,8 +79,8 @@ present or a 1×1 blank otherwise.
 - Force `CursorExpand` on or off.
 - Force `AllowSliderBallTint` on or off.
 - Recolour the cursor with a live hue control (0–360°). The cursor, trail and
-  middle graphics are hue-rotated in the exported skin, and the preview updates
-  as the hue changes.
+  middle graphics are recoloured to the chosen hue (with a saturation floor so
+  white/grey cursors also change), and the preview updates as the hue moves.
 
 All overrides apply to both the preview and the exported skin/`.osk`.
 
