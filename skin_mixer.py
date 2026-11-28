@@ -433,7 +433,12 @@ def apply_colour_overrides(ini_path: Path, colours: dict) -> None:
             kept.extend(new_lines)
         else:
             kept[section_end:section_end] = new_lines
-    preview.write_ini_text(ini_path, "".join(kept))
+    text = "".join(kept)
+    if "cursorexpand" in colours:
+        text = _set_ini_key(
+            text, "CursorExpand", "1" if colours["cursorexpand"] else "0"
+        )
+    preview.write_ini_text(ini_path, text)
 
 
 def sanitize_name(name: str) -> str:
@@ -741,6 +746,8 @@ class MixerApp:
         self.override_combo = tk.BooleanVar(value=False)
         self.override_border = tk.BooleanVar(value=False)
         self.override_track = tk.BooleanVar(value=False)
+        self.override_cursorexpand = tk.BooleanVar(value=False)
+        self.cursorexpand_value = tk.BooleanVar(value=True)
         self.combo_colours: list[tuple[int, int, int]] = []
         self.border_colour: tuple[int, int, int] = (255, 255, 255)
         self.track_colour: tuple[int, int, int] = (0, 0, 0)
@@ -831,33 +838,49 @@ class MixerApp:
         ttk.Button(top, text="Add color", command=self._add_combo_colour).pack(
             side="left", padx=(8, 0)
         )
+        ttk.Checkbutton(
+            top,
+            text="Override CursorExpand",
+            variable=self.override_cursorexpand,
+            command=self.queue_preview,
+        ).pack(side="left", padx=(18, 0))
+        ttk.Checkbutton(
+            top,
+            text="Expand",
+            variable=self.cursorexpand_value,
+            command=self._cursorexpand_toggled,
+        ).pack(side="left", padx=(8, 0))
 
         self.combo_rows = ttk.Frame(panel)
         self.combo_rows.grid(row=1, column=0, sticky="ew", pady=(4, 6))
 
-        self.border_swatch = tk.Button(panel, width=7, relief="flat")
-        self.border_swatch.configure(command=self._pick_border)
+        border_row = ttk.Frame(panel)
+        border_row.grid(row=2, column=0, sticky="w")
         ttk.Checkbutton(
-            panel,
+            border_row,
             text="SliderBorder",
             variable=self.override_border,
             command=self.queue_preview,
-        ).grid(row=2, column=0, sticky="w")
-        self.border_swatch.grid(row=2, column=1, padx=(8, 0), pady=2)
-        self.border_label = ttk.Label(panel, text=self._hex(self.border_colour))
-        self.border_label.grid(row=2, column=2, padx=(6, 0), sticky="w")
+        ).pack(side="left")
+        self.border_swatch = tk.Button(border_row, width=7, relief="flat")
+        self.border_swatch.configure(command=self._pick_border)
+        self.border_swatch.pack(side="left", padx=(8, 0), pady=2)
+        self.border_label = ttk.Label(border_row, text=self._hex(self.border_colour))
+        self.border_label.pack(side="left", padx=(6, 0))
 
-        self.track_swatch = tk.Button(panel, width=7, relief="flat")
-        self.track_swatch.configure(command=self._pick_track)
+        track_row = ttk.Frame(panel)
+        track_row.grid(row=3, column=0, sticky="w")
         ttk.Checkbutton(
-            panel,
+            track_row,
             text="SliderTrackOverride",
             variable=self.override_track,
             command=self.queue_preview,
-        ).grid(row=3, column=0, sticky="w")
-        self.track_swatch.grid(row=3, column=1, padx=(8, 0), pady=2)
-        self.track_label = ttk.Label(panel, text=self._hex(self.track_colour))
-        self.track_label.grid(row=3, column=2, padx=(6, 0), sticky="w")
+        ).pack(side="left")
+        self.track_swatch = tk.Button(track_row, width=7, relief="flat")
+        self.track_swatch.configure(command=self._pick_track)
+        self.track_swatch.pack(side="left", padx=(8, 0), pady=2)
+        self.track_label = ttk.Label(track_row, text=self._hex(self.track_colour))
+        self.track_label.pack(side="left", padx=(6, 0))
 
         self._refresh_colour_widgets()
 
@@ -890,6 +913,10 @@ class MixerApp:
                 (255, 200, 66),
             ]
             self._refresh_colour_widgets()
+        self.queue_preview()
+
+    def _cursorexpand_toggled(self) -> None:
+        self.override_cursorexpand.set(True)
         self.queue_preview()
 
     def _add_combo_colour(self) -> None:
@@ -935,6 +962,8 @@ class MixerApp:
             values["sliderborder"] = self.border_colour
         if self.override_track.get():
             values["slidertrack"] = self.track_colour
+        if self.override_cursorexpand.get():
+            values["cursorexpand"] = self.cursorexpand_value.get()
         return values
 
     # -- preview ------------------------------------------------------------ #
