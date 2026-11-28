@@ -21,6 +21,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
+from PIL import Image
+
 import preview
 import sounds
 
@@ -438,7 +440,25 @@ def apply_colour_overrides(ini_path: Path, colours: dict) -> None:
         text = _set_ini_key(
             text, "CursorExpand", "1" if colours["cursorexpand"] else "0"
         )
+    if "allowsliderballtint" in colours:
+        text = _set_ini_key(
+            text,
+            "AllowSliderBallTint",
+            "1" if colours["allowsliderballtint"] else "0",
+        )
     preview.write_ini_text(ini_path, text)
+
+
+def shift_hue_image(image: Image.Image, degrees: int) -> Image.Image:
+    """Rotate the hue of an RGBA image by `degrees`, keeping alpha."""
+    shift = round((degrees % 360) / 360 * 256) % 256
+    if shift == 0:
+        return image
+    alpha = image.getchannel("A")
+    hue, saturation, value = image.convert("HSV").split()
+    hue = hue.point(lambda pixel: (pixel + shift) % 256)
+    rgb = Image.merge("HSV", (hue, saturation, value)).convert("RGB")
+    return Image.merge("RGBA", (*rgb.split(), alpha))
 
 
 def sanitize_name(name: str) -> str:
@@ -594,6 +614,12 @@ def build_skin(
                 f"{cat.label}: {len(pairs)} file(s) from {source_name}{note}"
             )
 
+        hue = colours.get("cursorhue") if colours else None
+        if hue:
+            for path in staging.glob("cursor*.png"):
+                image = Image.open(path).convert("RGBA")
+                shift_hue_image(image, int(hue)).save(path)
+
         for target in BLANK_TARGETS:
             shutil.copy2(blank_png, staging / target)
         total += len(BLANK_TARGETS)
@@ -748,6 +774,10 @@ class MixerApp:
         self.override_track = tk.BooleanVar(value=False)
         self.override_cursorexpand = tk.BooleanVar(value=False)
         self.cursorexpand_value = tk.BooleanVar(value=True)
+        self.override_balltint = tk.BooleanVar(value=False)
+        self.balltint_value = tk.BooleanVar(value=True)
+        self.override_cursorhue = tk.BooleanVar(value=False)
+        self.cursor_hue = tk.DoubleVar(value=0.0)
         self.combo_colours: list[tuple[int, int, int]] = []
         self.border_colour: tuple[int, int, int] = (255, 255, 255)
         self.track_colour: tuple[int, int, int] = (0, 0, 0)
@@ -850,6 +880,34 @@ class MixerApp:
             variable=self.cursorexpand_value,
             command=self._cursorexpand_toggled,
         ).pack(side="left", padx=(8, 0))
+        ttk.Checkbutton(
+            top,
+            text="Override ball tint",
+            variable=self.override_balltint,
+            command=self.queue_preview,
+        ).pack(side="left", padx=(18, 0))
+        ttk.Checkbutton(
+            top,
+            text="Allow",
+            variable=self.balltint_value,
+            command=self._balltint_toggled,
+        ).pack(side="left", padx=(8, 0))
+        ttk.Checkbutton(
+            top,
+            text="Override cursor hue",
+            variable=self.override_cursorhue,
+            command=self.queue_preview,
+        ).pack(side="left", padx=(18, 0))
+        ttk.Scale(
+            top,
+            from_=0,
+            to=360,
+            variable=self.cursor_hue,
+            command=self._cursor_hue_changed,
+            length=120,
+        ).pack(side="left", padx=(6, 0))
+        self.cursor_hue_label = ttk.Label(top, text="0°", width=4)
+        self.cursor_hue_label.pack(side="left", padx=(4, 0))
 
         self.combo_rows = ttk.Frame(panel)
         self.combo_rows.grid(row=1, column=0, sticky="ew", pady=(4, 6))
@@ -919,6 +977,17 @@ class MixerApp:
         self.override_cursorexpand.set(True)
         self.queue_preview()
 
+    def _balltint_toggled(self) -> None:
+        self.override_balltint.set(True)
+        self.queue_preview()
+
+    def _cursor_hue_changed(self, value: str) -> None:
+        degrees = round(float(value))
+        self.cursor_hue.set(degrees)
+        self.cursor_hue_label.configure(text=f"{degrees}°")
+        self.override_cursorhue.set(True)
+        self.queue_preview()
+
     def _add_combo_colour(self) -> None:
         self.override_combo.set(True)
         self.combo_colours.append((255, 255, 255))
@@ -964,6 +1033,10 @@ class MixerApp:
             values["slidertrack"] = self.track_colour
         if self.override_cursorexpand.get():
             values["cursorexpand"] = self.cursorexpand_value.get()
+        if self.override_balltint.get():
+            values["allowsliderballtint"] = self.balltint_value.get()
+        if self.override_cursorhue.get():
+            values["cursorhue"] = int(round(self.cursor_hue.get()))
         return values
 
     # -- preview ------------------------------------------------------------ #

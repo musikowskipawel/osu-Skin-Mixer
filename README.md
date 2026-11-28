@@ -74,9 +74,15 @@ present or a 1×1 blank otherwise.
 
 ### Colour and cursor overrides
 
-Override combo colours with a colour picker, set `SliderBorder` and
-`SliderTrackOverride`, or force `CursorExpand` on/off — all applied to both the
-preview and the exported skin.
+- Override combo colours with the system colour picker.
+- Set `SliderBorder` and `SliderTrackOverride`.
+- Force `CursorExpand` on or off.
+- Force `AllowSliderBallTint` on or off.
+- Recolour the cursor with a live hue control (0–360°). The cursor, trail and
+  middle graphics are hue-rotated in the exported skin, and the preview updates
+  as the hue changes.
+
+All overrides apply to both the preview and the exported skin/`.osk`.
 
 ![Overrides](docs/screenshots/overrides.png)
 
