@@ -624,6 +624,17 @@ def build_skin(
                 image = Image.open(path).convert("RGBA")
                 shift_hue_image(image, int(hue)).save(path)
 
+        trail_opacity = colours.get("trailopacity") if colours else None
+        if trail_opacity is not None and trail_opacity < 100:
+            factor = max(0, min(100, int(trail_opacity))) / 100
+            for path in staging.glob("cursortrail*.png"):
+                image = Image.open(path).convert("RGBA")
+                alpha = image.getchannel("A").point(
+                    lambda pixel: round(pixel * factor)
+                )
+                image.putalpha(alpha)
+                image.save(path)
+
         for target in BLANK_TARGETS:
             shutil.copy2(blank_png, staging / target)
         total += len(BLANK_TARGETS)
@@ -782,6 +793,8 @@ class MixerApp:
         self.balltint_value = tk.BooleanVar(value=True)
         self.override_cursorhue = tk.BooleanVar(value=False)
         self.cursor_hue = tk.DoubleVar(value=0.0)
+        self.override_trailopacity = tk.BooleanVar(value=False)
+        self.trail_opacity = tk.DoubleVar(value=100.0)
         self.combo_colours: list[tuple[int, int, int]] = []
         self.border_colour: tuple[int, int, int] = (255, 255, 255)
         self.track_colour: tuple[int, int, int] = (0, 0, 0)
@@ -861,8 +874,16 @@ class MixerApp:
         panel.grid(row=1, column=0, sticky="ew", pady=(6, 0))
         self.colour_panel = panel
 
-        top = ttk.Frame(panel)
-        top.grid(row=0, column=0, sticky="ew")
+        left = ttk.Frame(panel)
+        left.grid(row=0, column=0, sticky="nw")
+        ttk.Separator(panel, orient="vertical").grid(
+            row=0, column=1, sticky="ns", padx=18
+        )
+        right = ttk.Frame(panel)
+        right.grid(row=0, column=2, sticky="nw")
+
+        top = ttk.Frame(left)
+        top.pack(fill="x")
         ttk.Checkbutton(
             top,
             text="Override combo colors",
@@ -872,52 +893,14 @@ class MixerApp:
         ttk.Button(top, text="Add color", command=self._add_combo_colour).pack(
             side="left", padx=(8, 0)
         )
-        ttk.Checkbutton(
-            top,
-            text="Override CursorExpand",
-            variable=self.override_cursorexpand,
-            command=self.queue_preview,
-        ).pack(side="left", padx=(18, 0))
-        ttk.Checkbutton(
-            top,
-            text="Expand",
-            variable=self.cursorexpand_value,
-            command=self._cursorexpand_toggled,
-        ).pack(side="left", padx=(8, 0))
-        ttk.Checkbutton(
-            top,
-            text="Override ball tint",
-            variable=self.override_balltint,
-            command=self.queue_preview,
-        ).pack(side="left", padx=(18, 0))
-        ttk.Checkbutton(
-            top,
-            text="Allow",
-            variable=self.balltint_value,
-            command=self._balltint_toggled,
-        ).pack(side="left", padx=(8, 0))
-        ttk.Checkbutton(
-            top,
-            text="Override cursor hue",
-            variable=self.override_cursorhue,
-            command=self.queue_preview,
-        ).pack(side="left", padx=(18, 0))
-        ttk.Scale(
-            top,
-            from_=0,
-            to=360,
-            variable=self.cursor_hue,
-            command=self._cursor_hue_changed,
-            length=120,
-        ).pack(side="left", padx=(6, 0))
-        self.cursor_hue_label = ttk.Label(top, text="0°", width=4)
-        self.cursor_hue_label.pack(side="left", padx=(4, 0))
 
-        self.combo_rows = ttk.Frame(panel)
-        self.combo_rows.grid(row=1, column=0, sticky="ew", pady=(4, 6))
+        self.combo_rows = ttk.Frame(left)
+        self.combo_rows.pack(fill="x", pady=(4, 6))
 
-        border_row = ttk.Frame(panel)
-        border_row.grid(row=2, column=0, sticky="w")
+        ttk.Separator(left, orient="horizontal").pack(fill="x", pady=(0, 6))
+
+        border_row = ttk.Frame(left)
+        border_row.pack(fill="x", pady=2)
         ttk.Checkbutton(
             border_row,
             text="SliderBorder",
@@ -926,12 +909,12 @@ class MixerApp:
         ).pack(side="left")
         self.border_swatch = tk.Button(border_row, width=7, relief="flat")
         self.border_swatch.configure(command=self._pick_border)
-        self.border_swatch.pack(side="left", padx=(8, 0), pady=2)
+        self.border_swatch.pack(side="left", padx=(8, 0))
         self.border_label = ttk.Label(border_row, text=self._hex(self.border_colour))
         self.border_label.pack(side="left", padx=(6, 0))
 
-        track_row = ttk.Frame(panel)
-        track_row.grid(row=3, column=0, sticky="w")
+        track_row = ttk.Frame(left)
+        track_row.pack(fill="x", pady=2)
         ttk.Checkbutton(
             track_row,
             text="SliderTrackOverride",
@@ -940,9 +923,79 @@ class MixerApp:
         ).pack(side="left")
         self.track_swatch = tk.Button(track_row, width=7, relief="flat")
         self.track_swatch.configure(command=self._pick_track)
-        self.track_swatch.pack(side="left", padx=(8, 0), pady=2)
+        self.track_swatch.pack(side="left", padx=(8, 0))
         self.track_label = ttk.Label(track_row, text=self._hex(self.track_colour))
         self.track_label.pack(side="left", padx=(6, 0))
+
+        ball_row = ttk.Frame(left)
+        ball_row.pack(fill="x", pady=(8, 2))
+        ttk.Checkbutton(
+            ball_row,
+            text="Override ball tint",
+            variable=self.override_balltint,
+            command=self.queue_preview,
+        ).pack(side="left")
+        ttk.Checkbutton(
+            ball_row,
+            text="Allow",
+            variable=self.balltint_value,
+            command=self._balltint_toggled,
+        ).pack(side="left", padx=(8, 0))
+
+        ttk.Label(right, text="Cursor overrides").pack(anchor="w", pady=(0, 4))
+
+        expand_row = ttk.Frame(right)
+        expand_row.pack(fill="x", pady=2)
+        ttk.Checkbutton(
+            expand_row,
+            text="Override CursorExpand",
+            variable=self.override_cursorexpand,
+            command=self.queue_preview,
+        ).pack(side="left")
+        ttk.Checkbutton(
+            expand_row,
+            text="Expand",
+            variable=self.cursorexpand_value,
+            command=self._cursorexpand_toggled,
+        ).pack(side="left", padx=(8, 0))
+
+        hue_row = ttk.Frame(right)
+        hue_row.pack(fill="x", pady=2)
+        ttk.Checkbutton(
+            hue_row,
+            text="Override cursor hue",
+            variable=self.override_cursorhue,
+            command=self.queue_preview,
+        ).pack(side="left")
+        ttk.Scale(
+            hue_row,
+            from_=0,
+            to=360,
+            variable=self.cursor_hue,
+            command=self._cursor_hue_changed,
+            length=100,
+        ).pack(side="left", padx=(8, 0))
+        self.cursor_hue_label = ttk.Label(hue_row, text="0°", width=4)
+        self.cursor_hue_label.pack(side="left", padx=(4, 0))
+
+        trail_row = ttk.Frame(right)
+        trail_row.pack(fill="x", pady=(8, 2))
+        ttk.Checkbutton(
+            trail_row,
+            text="Override cursortrail opacity",
+            variable=self.override_trailopacity,
+            command=self.queue_preview,
+        ).pack(side="left")
+        ttk.Scale(
+            trail_row,
+            from_=0,
+            to=100,
+            variable=self.trail_opacity,
+            command=self._trail_opacity_changed,
+            length=100,
+        ).pack(side="left", padx=(8, 0))
+        self.trail_opacity_label = ttk.Label(trail_row, text="100%", width=5)
+        self.trail_opacity_label.pack(side="left", padx=(4, 0))
 
         self._refresh_colour_widgets()
 
@@ -990,6 +1043,13 @@ class MixerApp:
         self.cursor_hue.set(degrees)
         self.cursor_hue_label.configure(text=f"{degrees}°")
         self.override_cursorhue.set(True)
+        self.queue_preview()
+
+    def _trail_opacity_changed(self, value: str) -> None:
+        percent = round(float(value))
+        self.trail_opacity.set(percent)
+        self.trail_opacity_label.configure(text=f"{percent}%")
+        self.override_trailopacity.set(True)
         self.queue_preview()
 
     def _add_combo_colour(self) -> None:
@@ -1041,6 +1101,8 @@ class MixerApp:
             values["allowsliderballtint"] = self.balltint_value.get()
         if self.override_cursorhue.get():
             values["cursorhue"] = int(round(self.cursor_hue.get()))
+        if self.override_trailopacity.get():
+            values["trailopacity"] = int(round(self.trail_opacity.get()))
         return values
 
     # -- preview ------------------------------------------------------------ #

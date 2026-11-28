@@ -81,6 +81,8 @@ present or a 1×1 blank otherwise.
 - Recolour the cursor with a live hue control (0–360°). The cursor, trail and
   middle graphics are recoloured to the chosen hue (with a saturation floor so
   white/grey cursors also change), and the preview updates as the hue moves.
+- Override cursor trail opacity (0–100%); the trail alpha is baked into the
+  exported graphics and reflected in the preview.
 
 All overrides apply to both the preview and the exported skin/`.osk`.
 
